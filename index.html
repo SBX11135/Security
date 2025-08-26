@@ -1,0 +1,396 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security Question Bank with Search</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .search-container {
+            margin-bottom: 20px;
+        }
+        .search-container input {
+            width: 100%;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+        .search-container button {
+            padding: 10px 20px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .search-container button:hover {
+            background-color: #218838;
+        }
+        .generate-pdf-btn {
+            display: block;
+            margin: 20px auto;
+            padding: 10px 20px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .generate-pdf-btn:hover {
+            background-color: #0056b3;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: white;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        th {
+            background-color: #007BFF;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .no-results {
+            text-align: center;
+            color: #666;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Security Question Bank</h1>
+    <div class="search-container">
+        <input type="text" id="searchInput" placeholder="Search questions or answers..." />
+        <button onclick="resetSearch()">Reset</button>
+    </div>
+    <button class="generate-pdf-btn" onclick="generatePDF()">Generate and Download PDF</button>
+    <table id="questionsTable">
+        <thead>
+            <tr>
+                <th>Question Start</th>
+                <th>Answer</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+    <div id="noResults" class="no-results" style="display: none;">No matching questions found.</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        const { jsPDF } = window.jspdf;
+
+        // Question bank data
+        const questions = [
+            { questionStart: "A company’s HR database is only accessible by", answer: "Confidentiality" },
+            { questionStart: "During a storm, the data center loses power", answer: "Availability" },
+            { questionStart: "A hacker modifies salary records inside the", answer: "Integrity" },
+            { questionStart: "A finance manager insists on having full", answer: "Least Privilege" },
+            { questionStart: "An organization installs both firewalls and intrusion", answer: "Defense in Depth" },
+            { questionStart: "An employee receives a phone call from", answer: "Social Engineering" },
+            { questionStart: "A USB flash drive containing sensitive files", answer: "Removable Devices" },
+            { questionStart: "If a threat exploits a vulnerability in", answer: "Risk" },
+            { questionStart: "A company outsources its data backup to", answer: "Transfer" },
+            { questionStart: "A guard checks ID badges at the", answer: "Authentication" },
+            { questionStart: "Which of the following would increase the", answer: "Adding more unnecessary services on servers" },
+            { questionStart: "An attacker secretly installs software that records", answer: "Keylogger" },
+            { questionStart: "A company requires two employees to approve", answer: "Separation of Duties" },
+            { questionStart: "If employees are trained to be suspicious", answer: "Social Engineering" },
+            { questionStart: "A company wants to reduce the chance", answer: "Availability" },
+            { questionStart: "An employee tries to log in to", answer: "Authentication" },
+            { questionStart: "A user successfully logs in, but the", answer: "Authorization" },
+            { questionStart: "The IT department keeps detailed records of", answer: "Accounting" },
+            { questionStart: "A manager sends an important digital contract", answer: "Nonrepudiation" },
+            { questionStart: "An organization wants to improve login security", answer: "Multifactor authentication" },
+            { questionStart: "A company issues smart cards to employees", answer: "To avoid card theft misuse" },
+            { questionStart: "A hacker steals a user’s password but", answer: "Biometrics" },
+            { questionStart: "A network administrator installs a server that", answer: "RADIUS" },
+            { questionStart: "A company wants complete separation of Authentication", answer: "TACACS+" },
+            { questionStart: "A user is trying to access a", answer: "Share permissions" },
+            { questionStart: "A folder is set with strict NTFS", answer: "Inherited" },
+            { questionStart: "A company stores sensitive financial reports on", answer: "NTFS permissions" },
+            { questionStart: "An IT security officer notices that logs", answer: "Auditing" },
+            { questionStart: "A system is configured to use secret", answer: "Kerberos" },
+            { questionStart: "A standalone Windows computer that is not", answer: "NTLM" },
+            { questionStart: "A user creates a password “qwerty”. The", answer: "Password complexity" },
+            { questionStart: "Which setting prevents users from reusing their", answer: "Password history" },
+            { questionStart: "An employee’s account gets locked after 3", answer: "Account lockout policy" },
+            { questionStart: "Which type of attack tries all possible", answer: "Brute force attack" },
+            { questionStart: "Which policy requires employees to sign and", answer: "Acceptable use policy" },
+            { questionStart: "A company applies stricter password rules for", answer: "Fine-grained password policy" },
+            { questionStart: "An attacker installs a small device to", answer: "Physical attack with keylogger" },
+            { questionStart: "Which policy setting forces users to change", answer: "Maximum password age" },
+            { questionStart: "An attacker captures network traffic to steal", answer: "Sniffer" },
+            { questionStart: "Which password requirement is the most effective", answer: "Account lockout" },
+            { questionStart: "A teenager downloads ready-made hacking tools from", answer: "Script Kiddie" },
+            { questionStart: "A group of hackers attacks a government", answer: "Advanced Persistent Threat" },
+            { questionStart: "Which type of hacker usually works with", answer: "White Hat" },
+            { questionStart: "An attacker leaves USB drives with hidden", answer: "Direct access" },
+            { questionStart: "An activist group defaces a company’s website", answer: "Hacktivist" },
+            { questionStart: "An analyst is studying hacker behaviors by", answer: "Threat research" },
+            { questionStart: "Which attack vector relies on tricking users", answer: "Email attack" },
+            { questionStart: "A company’s cloud service account is compromised", answer: "Cloud" },
+            { questionStart: "Which source of threat intelligence relies on", answer: "Open source intelligence" },
+            { questionStart: "Which threat intelligence providers usually require paid", answer: "Closed/proprietary platforms" },
+            { questionStart: "A security team uses `ping` to test", answer: "Reconnaissance" },
+            { questionStart: "Which tool would you use in Windows", answer: "tracert" },
+            { questionStart: "A security analyst wants to quickly scan", answer: "Nmap" },
+            { questionStart: "When Nmap sends a SYN packet but", answer: "Half-open scan" },
+            { questionStart: "A security consultant queries a domain’s DNS", answer: "dnsenum" },
+            { questionStart: "Which tool is specifically used for gathering", answer: "theHarvester" },
+            { questionStart: "An attacker uses a program to replay", answer: "tcpreplay" },
+            { questionStart: "Which vulnerability scanner is a popular commercial", answer: "Nessus" },
+            { questionStart: "A web application is tested for SQL", answer: "Nikto" },
+            { questionStart: "Which identifier format is used in the", answer: "CVE-YYYY-####" },
+            { questionStart: "A vulnerability score of 9.2 according to", answer: "Critical" },
+            { questionStart: "Which scan simulates what an external attacker", answer: "Non-credentialed scan" },
+            { questionStart: "Which penetration testing type gives the consultant", answer: "Black box" },
+            { questionStart: "Which type of penetration test simulates a", answer: "White box" },
+            { questionStart: "In penetration testing, what does a Gray", answer: "A partial insider with limited knowledge" },
+            { questionStart: "A company launches a program that rewards", answer: "Bug bounty" },
+            { questionStart: "Which penetration testing exercise involves an offensive", answer: "Red team vs Blue team" },
+            { questionStart: "A penetration tester uses Metasploit to exploit", answer: "Exploitation framework" },
+            { questionStart: "Which tool would you use to capture", answer: "Wireshark" },
+            { questionStart: "Which Linux command-line utility captures packets and", answer: "tcpdump" },
+            { questionStart: "An attacker calls the IT help desk", answer: "Vishing" },
+            { questionStart: "An attacker follows closely behind an authorized", answer: "Tailgating" },
+            { questionStart: "Which social engineering technique involves searching through", answer: "Dumpster diving" },
+            { questionStart: "A user receives a fake phone call", answer: "Vishing" },
+            { questionStart: "An attacker sends a carefully crafted email", answer: "Whaling" },
+            { questionStart: "If a hacker sends the HR manager", answer: "Spear phishing" },
+            { questionStart: "A pop-up claims the computer is infected", answer: "Hoax" },
+            { questionStart: "Which type of malware disguises itself as", answer: "Trojan" },
+            { questionStart: "Which malware type spreads automatically over networks", answer: "Worm" },
+            { questionStart: "A virus that hides in Word documents", answer: "Script/macro virus" },
+            { questionStart: "A user installs free software and unknowingly", answer: "PUPs" },
+            { questionStart: "Malware that records keystrokes to steal passwords", answer: "Keylogger" },
+            { questionStart: "A criminal uses another person’s stolen identity", answer: "Identity fraud" },
+            { questionStart: "Malware that hides itself by modifying system", answer: "Rootkit" },
+            { questionStart: "Which malware tries to encrypt files and", answer: "Ransomware" },
+            { questionStart: "A compromised host controlled by malware and", answer: "Bot" },
+            { questionStart: "A user notices their PC is suddenly", answer: "Resource consumption from malware" },
+            { questionStart: "Which tool provides an isolated environment to", answer: "Sandbox" },
+            { questionStart: "An analyst notices strange files created in", answer: "File system anomalies caused by malware" },
+            { questionStart: "Which type of malware pretends to be", answer: "RAT" },
+            { questionStart: "A user downloads a file from a", answer: "Integrity" },
+            { questionStart: "Which cryptographic term describes an unencrypted message", answer: "Plaintext" },
+            { questionStart: "An attacker modifies a file during transfer", answer: "Integrity check" },
+            { questionStart: "Which hashing algorithm produces a 128-bit digest", answer: "MD5" },
+            { questionStart: "Alice and Bob agree on a shared", answer: "Symmetric encryption" },
+            { questionStart: "Bob publishes his public key so that", answer: "Asymmetric encryption" },
+            { questionStart: "Which type of encryption is generally faster", answer: "Symmetric" },
+            { questionStart: "Which drawback is most associated with asymmetric", answer: "High computational overhead" },
+            { questionStart: "Which public key algorithm is widely used", answer: "RSA" },
+            { questionStart: "Which algorithm can achieve similar security to", answer: "ECC" },
+            { questionStart: "A user wants to prove that only", answer: "Private key" },
+            { questionStart: "Which entity is responsible for issuing and", answer: "Certificate Authority (CA)" },
+            { questionStart: "A company sets up a private CA", answer: "Internal CA" },
+            { questionStart: "In a hierarchical trust model, certificates are", answer: "Certificate chaining" },
+            { questionStart: "Why is a root CA often kept", answer: "To prevent compromise of the entire PKI" },
+            { questionStart: "A web server admin submits a Certificate", answer: "The public key and subject information" },
+            { questionStart: "Which X.509 certificate field usually matches the", answer: "Common name" },
+            { questionStart: "If a certificate’s private key is stolen", answer: "Revoke the certificate" },
+            { questionStart: "Which extension in X.509 certificates allows a", answer: "Subject Alternative Name" },
+            { questionStart: "Which tool is commonly used in Linux", answer: "OpenSSL" },
+            { questionStart: "A company has only one firewall protecting", answer: "Single point of failure" },
+            { questionStart: "Which network device forwards traffic based on", answer: "Switch" },
+            { questionStart: "Which device distributes network traffic across multiple", answer: "Load balancer" },
+            { questionStart: "In which OSI layer does a router", answer: "Layer 3" },
+            { questionStart: "A network is divided into zones such", answer: "Firewall" },
+            { questionStart: "A web server is placed in a", answer: "To isolate external access from the internal network" },
+            { questionStart: "An attacker spoofs DNS response to redirect", answer: "Man-in-the-Middle" },
+            { questionStart: "Overloading a switch’s MAC address table until", answer: "MAC flooding" },
+            { questionStart: "A switch is configured to allow only", answer: "Port security" },
+            { questionStart: "Which IEEE standard defines port-based network access", answer: "802.1X" },
+            { questionStart: "A rogue access point pretending to be", answer: "Evil twin" },
+            { questionStart: "A wireless attack floods an area with", answer: "Jamming attack" },
+            { questionStart: "A network of compromised computers used to", answer: "Botnet" },
+            { questionStart: "Which type of load balancer can forward", answer: "Layer 7 load balancer" },
+            { questionStart: "Which security practice helps prevent attackers from", answer: "Network segmentation with zones" },
+            { questionStart: "A firewall rule blocks all inbound traffic", answer: "Port filtering" },
+            { questionStart: "Which firewall type keeps track of sessions", answer: "Stateful inspection firewall" },
+            { questionStart: "A firewall that inspects traffic and ensures", answer: "Application-aware firewall" },
+            { questionStart: "Why might an organization deploy a transparent", answer: "To avoid subnet reconfiguration" },
+            { questionStart: "A cloud provider allows administrators to configure", answer: "Hypervisor-based firewall" },
+            { questionStart: "Which IDS type passively monitors traffic using", answer: "NIDS" },
+            { questionStart: "An IPS detects malicious traffic and immediately", answer: "Active response" },
+            { questionStart: "Which detection method relies on attack patterns", answer: "Signature-based detection" },
+            { questionStart: "Which detection system learns what “normal” traffic", answer: "Behavior-based IDS" },
+            { questionStart: "Which technology combines firewall, intrusion prevention, and", answer: "UTM" },
+            { questionStart: "What is the main risk of using", answer: "Single point of failure" },
+            { questionStart: "A firewall specifically designed to protect web", answer: "WAF" },
+            { questionStart: "Which open-source WAF is widely used", answer: "ModSecurity" },
+            { questionStart: "Which system aggregates logs and traffic data", answer: "SIEM" },
+            { questionStart: "Which advanced system uses AI/ML to automate", answer: "SOAR" },
+            { questionStart: "A rogue DHCP server assigns clients the", answer: "Rogue DHCP attack" },
+            { questionStart: "Which switch feature helps protect against rogue", answer: "DHCP snooping" },
+            { questionStart: "An attacker inserts false name-to-IP mappings into", answer: "DNS client cache poisoning" },
+            { questionStart: "Which protocol extension provides cryptographic signing of", answer: "DNSSEC" },
+            { questionStart: "HTTPS typically operates over which TCP port", answer: "443" },
+            { questionStart: "Which protocol is used to securely transfer", answer: "SFTP" },
+            { questionStart: "A company needs to connect two branch", answer: "Site-to-site VPN" },
+            { questionStart: "A system administrator connects securely to a", answer: "SSH" },
+            { questionStart: "Which Microsoft protocol allows graphical desktop access", answer: "RDP" },
+            { questionStart: "What is the primary drawback of using", answer: "Sends credentials and data in plaintext" }
+        ];
+
+        // Populate table initially
+        function populateTable(data) {
+            const tbody = document.querySelector('#questionsTable tbody');
+            const noResults = document.getElementById('noResults');
+            tbody.innerHTML = '';
+            noResults.style.display = 'none';
+
+            if (data.length === 0) {
+                noResults.style.display = 'block';
+                return;
+            }
+
+            data.forEach(q => {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td>${q.questionStart}</td><td>${q.answer}</td>`;
+                tbody.appendChild(row);
+            });
+        }
+
+        // Search function
+        function searchQuestions() {
+            const searchInput = document.getElementById('searchInput').value.trim().toLowerCase();
+            const filteredQuestions = questions.filter(q => 
+                q.questionStart.toLowerCase().includes(searchInput) || 
+                q.answer.toLowerCase().includes(searchInput)
+            );
+            populateTable(filteredQuestions);
+        }
+
+        // Reset search
+        function resetSearch() {
+            document.getElementById('searchInput').value = '';
+            populateTable(questions);
+        }
+
+        // Generate PDF
+        function generatePDF() {
+            const doc = new jsPDF({
+                orientation: 'portrait',
+                unit: 'mm',
+                format: 'a4'
+            });
+
+            // Add title
+            doc.setFontSize(16);
+            doc.text('Security Question Bank', 105, 20, { align: 'center' });
+
+            // Prepare table data (use current table content)
+            const tbody = document.querySelector('#questionsTable tbody');
+            const tableData = Array.from(tbody.rows).map(row => [
+                row.cells[0].textContent,
+                row.cells[1].textContent
+            ]);
+
+            // Generate table in PDF
+            doc.autoTable({
+                head: [['Question Start', 'Answer']],
+                body: tableData,
+                startY: 30,
+                styles: {
+                    fontSize: 10,
+                    cellPadding: 2,
+                    overflow: 'linebreak'
+                },
+                headStyles: {
+                    fillColor: [0, 123, 255],
+                    textColor: [255, 255, 255],
+                    fontStyle: 'bold'
+                },
+                columnStyles: {
+                    0: { cellWidth: 100 },
+                    1: { cellWidth: 80 }
+                },
+                margin: { top: 30, left: 10, right: 10 }
+            });
+
+            // Save PDF
+            doc.save('security_questions.pdf');
+        }
+
+        // Debounce function to limit search calls
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        // Initialize table
+        populateTable(questions);
+
+        // Add event listener for search
+        document.getElementById('searchInput').addEventListener('input', debounce(searchQuestions, 300));
+    </script>
+</body>
+</html>
